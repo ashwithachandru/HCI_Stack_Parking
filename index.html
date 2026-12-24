@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StackParking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="desktop-stage">
+    <main class="phone-frame" id="app" aria-label="StackParking Application">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="brand">
+          <div class="brand-badge">
+            <img src="assets/stack-logo.svg" alt="" width="22" height="22" />
+          </div>
+          <div>
+            <h1 data-i18n="appTitle">StackParking</h1>
+            <span class="top-sub" data-i18n="appSubtitle">Automated 2-Level Bay</span>
+          </div>
+        </div>
+        <button type="button" id="topHelpBtn" class="help-pill" aria-label="Help and Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span data-i18n="helpBtn">Help</span>
+        </button>
+      </header>
+
+      <!-- Global Feedback Banner -->
+      <div id="notifyBanner" class="banner hidden" role="alert" aria-live="assertive">
+        <span id="notifyIcon" aria-hidden="true">ℹ️</span>
+        <span id="notifyText"></span>
+      </div>
+
+      <!-- Screen Container -->
+      <div class="screen-container">
+        <!-- 1. PARKING HOME -->
+        <section id="viewHome" class="view active" aria-label="Parking Home">
+          <div class="avail-hero">
+            <span class="eyebrow" data-i18n="liveAvailability">Live Availability</span>
+            <div class="avail-number">
+              <strong id="availCount">4</strong>
+              <span class="avail-total">/ 6 <span data-i18n="slotsFree">Slots Free</span></span>
+            </div>
+            <span class="rate-tag" data-i18n="rateTag">₹40 per started hour</span>
+          </div>
+
+          <!-- Polished 3-Stack Hydraulic Tower Illustration -->
+          <div class="stacks-preview" id="homeStacksPreview" aria-label="Three parking stacks overview"></div>
+
+          <div class="legend-row">
+            <span class="leg-item"><i class="dot free"></i> <span data-i18n="statusFree">Available</span></span>
+            <span class="leg-item"><i class="dot occ"></i> <span data-i18n="statusOcc">Occupied</span></span>
+            <span class="leg-item"><i class="dot blocked"></i> <span data-i18n="statusBlocked">Unavailable</span></span>
+          </div>
+
+          <div class="home-actions">
+            <button type="button" id="goParkBtn" class="btn-primary full-w">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>
+              </svg>
+              <span data-i18n="parkVehicle">Park Vehicle</span>
+            </button>
+            <button type="button" id="goRetrieveBtn" class="btn-secondary full-w">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>
+              </svg>
+              <span data-i18n="retrieveVehicle">Retrieve Vehicle</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. SELECT PARKING SLOT -->
+        <section id="viewSelectSlot" class="view hidden" aria-label="Select Parking Slot">
+          <div class="view-head">
+            <button type="button" class="back-btn" data-back="Home" aria-label="Back to Home">← <span data-i18n="back">Back</span></button>
+            <h2 data-i18n="selectSlotTitle">Select Slot</h2>
+          </div>
+          <p class="sub-copy" data-i18n="selectSlotHint">Choose an available bay. Upper platforms cannot lower if the bay below is occupied.</p>
+          <div class="stacks-interactive" id="selectStacksGrid"></div>
+          <button type="button" id="confirmSlotBtn" class="btn-primary full-w mt-auto" disabled>
+            <span data-i18n="continueReg">Continue to Registration</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </section>
+
+        <!-- 3. VEHICLE REGISTRATION -->
+        <section id="viewRegister" class="view hidden" aria-label="Vehicle Registration">
+          <div class="view-head">
+            <button type="button" class="back-btn" data-back="SelectSlot" aria-label="Back to Slot Selection">← <span data-i18n="back">Back</span></button>
+            <h2 data-i18n="regTitle">Vehicle Registration</h2>
+          </div>
+
+          <div class="selected-summary">
+            <span data-i18n="selectedBay">Selected Bay</span>
+            <strong id="regBayLabel" class="mono-text">P3 • Lower Bay</strong>
+          </div>
+
+          <div class="field-group">
+            <label for="regInput" data-i18n="regLabel">Registration Number</label>
+            <input type="text" id="regInput" class="text-field mono-text" placeholder="TN 37 AB 1234" maxlength="16" autocomplete="off" aria-describedby="regFeedback" />
+            <div id="regFeedback" class="field-feedback hidden" role="status" aria-live="polite"></div>
+            <span class="field-hint" data-i18n="regHint">Format example: TN 37 AB 1234</span>
+          </div>
+
+          <button type="button" id="parkConfirmBtn" class="btn-primary full-w mt-auto" disabled>
+            <span data-i18n="confirmPark">Confirm &amp; Issue Ticket</span>
+          </button>
+        </section>
+
+        <!-- 4. PARKING TICKET -->
+        <section id="viewTicket" class="view hidden" aria-label="Parking Ticket">
+          <div class="view-head">
+            <h2 data-i18n="ticketTitle">Parking Ticket</h2>
+          </div>
+          <div class="ticket-paper" id="ticketCard"></div>
+          <div class="ticket-actions mt-auto">
+            <button type="button" id="ticketDoneBtn" class="btn-primary full-w" data-i18n="backHome">Back to Home</button>
+          </div>
+        </section>
+
+        <!-- 5. PAYMENT & RETRIEVE -->
+        <section id="viewPayment" class="view hidden" aria-label="Payment and Retrieval">
+          <div class="view-head">
+            <button type="button" class="back-btn" data-back="Home" aria-label="Back to Home">← <span data-i18n="back">Back</span></button>
+            <h2 data-i18n="paymentTitle">Retrieve &amp; Pay</h2>
+          </div>
+
+          <div class="field-group">
+            <label for="retrieveInput" data-i18n="enterRegRetrieve">Enter Vehicle Number or Tap Parked Slot</label>
+            <input type="text" id="retrieveInput" class="text-field mono-text" placeholder="TN 37 AB 1234" maxlength="16" autocomplete="off" />
+          </div>
+
+          <div id="parkedQuickList" class="quick-parked-list"></div>
+
+          <div id="feeCard" class="fee-summary hidden"></div>
+
+          <button type="button" id="calcFeeBtn" class="btn-secondary full-w" data-i18n="calculateFee">Calculate Fee</button>
+          <button type="button" id="confirmPayBtn" class="btn-primary full-w hidden">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="payRelease">Pay &amp; Release Vehicle</span>
+          </button>
+        </section>
+
+        <!-- 6. HELP & ACCESSIBILITY -->
+        <section id="viewHelp" class="view hidden" aria-label="Help and Settings">
+          <div class="view-head">
+            <button type="button" class="back-btn" data-back="Home" aria-label="Back to Home">← <span data-i18n="back">Back</span></button>
+            <h2 data-i18n="helpTitle">Help &amp; Settings</h2>
+          </div>
+
+          <div class="help-block">
+            <button type="button" id="callAttendantBtn" class="btn-amber full-w">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+              </svg>
+              <span data-i18n="requestAttendant">Request Bay Attendant</span>
+            </button>
+            <p id="attendantStatus" class="attendant-pill hidden" role="status"></p>
+          </div>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <span data-i18n="language">Language</span>
+              <div class="segmented">
+                <button type="button" id="langEnBtn" class="seg-btn active">English</button>
+                <button type="button" id="langTaBtn" class="seg-btn">தமிழ்</button>
+              </div>
+            </div>
+            <label class="setting-row">
+              <span data-i18n="seniorMode">Large-Text Senior Mode</span>
+              <input type="checkbox" id="seniorToggle" class="switch-box" />
+            </label>
+            <label class="setting-row">
+              <span data-i18n="highContrast">High Contrast</span>
+              <input type="checkbox" id="contrastToggle" class="switch-box" />
+            </label>
+            <label class="setting-row">
+              <span data-i18n="reducedMotion">Reduced Motion</span>
+              <input type="checkbox" id="motionToggle" class="switch-box" />
+            </label>
+            <label class="setting-row">
+              <span data-i18n="spokenFeedback">Spoken Feedback</span>
+              <input type="checkbox" id="speechToggle" class="switch-box" />
+            </label>
+            <button type="button" id="openVoiceBtn" class="setting-action">
+              <span data-i18n="voiceCommands">Voice Commands &amp; Tap Fallback</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+            <button type="button" id="openGuideBtn" class="setting-action">
+              <span data-i18n="quickGuide">First-Time Quick Guide</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- 7. ADMIN DASHBOARD -->
+        <section id="viewAdmin" class="view hidden" aria-label="Admin Dashboard">
+          <div class="view-head">
+            <h2 data-i18n="adminTitle">Admin Dashboard</h2>
+          </div>
+
+          <div class="admin-metrics">
+            <div class="metric-box green-accent">
+              <span class="metric-label" data-i18n="totalRevenue">Revenue</span>
+              <strong id="adminRevenue">₹0</strong>
+            </div>
+            <div class="metric-box amber-accent">
+              <span class="metric-label" data-i18n="completedTrips">Completed</span>
+              <strong id="adminTrips">0</strong>
+            </div>
+          </div>
+
+          <div id="adminList" class="admin-bays"></div>
+        </section>
+      </div>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav" role="tablist" aria-label="Primary navigation">
+        <button type="button" role="tab" class="nav-tab active" data-nav="Home" aria-selected="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+          <span data-i18n="navHome">Home</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" data-nav="SelectSlot" aria-selected="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>
+          </svg>
+          <span data-i18n="navSlots">Slots</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" data-nav="Ticket" aria-selected="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2m0 10v2m0-8v2"/>
+          </svg>
+          <span data-i18n="navTicket">Ticket</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" data-nav="Admin" aria-selected="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          <span data-i18n="navAdmin">Admin</span>
+        </button>
+      </nav>
+
+      <!-- Voice Modal -->
+      <div id="voiceModal" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
+        <div class="sheet-card">
+          <div class="sheet-head">
+            <h2 id="voiceTitle" data-i18n="voiceTitle">Voice Commands</h2>
+            <button type="button" class="close-sheet" data-close="voiceModal" aria-label="Close">✕</button>
+          </div>
+          <p id="voiceStatusText" class="sub-copy" data-i18n="voiceHint">Tap Mic to speak, or choose a quick command:</p>
+          <button type="button" id="startMicBtn" class="btn-primary full-w">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>
+            </svg>
+            <span data-i18n="startListening">Start Listening</span>
+          </button>
+          <div class="chip-grid">
+            <button type="button" class="cmd-chip" data-cmd="park">Park Vehicle</button>
+            <button type="button" class="cmd-chip" data-cmd="retrieve">Retrieve &amp; Pay</button>
+            <button type="button" class="cmd-chip" data-cmd="ticket">View Ticket</button>
+            <button type="button" class="cmd-chip" data-cmd="admin">Admin Dashboard</button>
+            <button type="button" class="cmd-chip" data-cmd="help">Help &amp; Settings</button>
+            <button type="button" class="cmd-chip" data-cmd="home">Go Home</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- First-Time Guide -->
+      <div id="guideModal" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+        <div class="sheet-card">
+          <div class="sheet-head">
+            <h2 id="guideTitle" data-i18n="quickGuide">Quick Guide</h2>
+            <button type="button" class="close-sheet" data-close="guideModal" aria-label="Close">✕</button>
+          </div>
+          <ul class="guide-points">
+            <li data-i18n="guide1">3 Stacks × 2 Levels (P1–P6) are shown clearly on the Home screen.</li>
+            <li data-i18n="guide2">Upper platforms (P2, P4, P6) are marked Unavailable while a car is below them.</li>
+            <li data-i18n="guide3">Tap Park Vehicle to choose a slot, register your plate, and receive a digital ticket.</li>
+            <li data-i18n="guide4">Tap Help for Tamil language, Senior Mode, High Contrast, and Voice commands.</li>
+          </ul>
+          <button type="button" id="dismissGuideBtn" class="btn-primary full-w" data-i18n="gotIt">Get Started</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
