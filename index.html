@@ -22,7 +22,7 @@
           </div>
           <div>
             <h1 data-i18n="appTitle">StackParking</h1>
-            <span class="top-sub" data-i18n="appSubtitle">Horizontal Shuttle • Zones A–D</span>
+            <span class="top-sub" data-i18n="appSubtitle">Vertical Stack Parking • Zones 1–4</span>
           </div>
         </div>
         <div class="top-actions">
@@ -57,8 +57,8 @@
               </span>
             </div>
             <div class="hero-metric">
-              <strong id="homeFreeCount">6</strong>
-              <span class="hero-total">/ 8 <span data-i18n="baysFree">Bays Available</span></span>
+              <strong id="homeFreeCount">0</strong>
+              <span class="hero-total">/ 40 <span data-i18n="baysFree">Stacks Available</span></span>
             </div>
             <p class="sim-disclaimer" data-i18n="simDisclaimer">
               Prototype simulation: Zone weight limits (1,000–2,500 kg) are simulated values, not certified engineering ratings.
@@ -69,10 +69,10 @@
 
           <div class="home-cta-stack">
             <button type="button" id="goRegisterBtn" class="btn-primary full-w">
-              <span data-i18n="btnRegisterPark">Register &amp; Park Vehicle</span>
+              <span data-i18n="btnRegisterPark">PARK VEHICLE</span>
             </button>
             <button type="button" id="goRetrieveBtn" class="btn-secondary full-w">
-              <span data-i18n="btnRetrieve">Fast Vehicle Retrieval</span>
+              <span data-i18n="btnRetrieve">RETRIEVE VEHICLE</span>
             </button>
             <button type="button" id="goStructureBtn" class="btn-ghost full-w">
               <span data-i18n="btnLiveStructure">View Live Parking Structure →</span>
@@ -80,110 +80,100 @@
           </div>
         </section>
 
-        <!-- 2. VEHICLE REGISTRATION SCREEN -->
-        <section id="viewRegister" class="view hidden" aria-label="Vehicle Registration">
+        <!-- 2. VEHICLE REGISTRATION SCREEN (2 Inputs Only: Plate & Type) -->
+        <section id="viewRegister" class="view hidden" aria-label="Park Vehicle">
           <div class="view-head">
             <button type="button" class="back-btn" data-back="Home" aria-label="Back">←</button>
-            <h2 data-i18n="regTitle">Vehicle Registration</h2>
+            <h2 data-i18n="regTitle">Park Vehicle</h2>
           </div>
 
           <div class="form-grid">
             <div class="field-group">
-              <label for="regPlateInput" data-i18n="regPlateLabel">Registration Number</label>
+              <label for="regPlateInput" data-i18n="regPlateLabel">Vehicle Registration Number</label>
               <input type="text" id="regPlateInput" class="text-field mono-text" placeholder="TN 37 AB 1234" maxlength="16" autocomplete="off" />
               <div id="regPlateFeedback" class="field-feedback hidden" role="status"></div>
             </div>
 
-            <div class="two-col">
-              <div class="field-group">
-                <label for="regTypeSelect" data-i18n="regTypeLabel">Vehicle Type</label>
-                <select id="regTypeSelect" class="text-field">
-                  <option value="Hatchback">Hatchback</option>
-                  <option value="Sedan">Sedan</option>
-                  <option value="SUV">SUV</option>
-                  <option value="Electric Car">Electric Car</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="field-group">
-                <label for="regWeightInput" data-i18n="regWeightLabel">Weight (kg)</label>
-                <input type="number" id="regWeightInput" class="text-field mono-text" placeholder="1350" min="1" step="1" />
-              </div>
+            <div class="field-group">
+              <label for="vehicleSearchInput" data-i18n="regTypeLabel">Select Vehicle Manufacturer</label>
+              <input type="search" id="vehicleSearchInput" class="text-field" placeholder="Search Maruti Suzuki, Hyundai, Tata Motors, Other…" autocomplete="off" />
+              <div id="selectedVehicleBar" class="selected-vehicle-bar hidden" role="status"></div>
+              <div id="vehicleModelList" class="vehicle-model-list" role="listbox" aria-label="Vehicle manufacturers"></div>
             </div>
-            <div id="regWeightFeedback" class="field-feedback hidden" role="status"></div>
 
-            <div class="two-col">
+            <!-- Scenario A: Automatically Estimated Weight (Hidden for OTHER) -->
+            <div id="detectedWeightCard" class="alloc-preview hidden" aria-live="polite"></div>
+
+            <!-- Scenario B: Conditional Field for OTHER Only (Approximate Weight Only) -->
+            <div id="otherFieldsGroup" class="other-fields hidden">
               <div class="field-group">
-                <label for="regOwnerInput" data-i18n="regOwnerLabel">Owner Name</label>
-                <input type="text" id="regOwnerInput" class="text-field" placeholder="Karthik R" maxlength="32" />
+                <label for="otherWeightInput">Approximate Vehicle Weight (kg) *</label>
+                <input type="number" id="otherWeightInput" class="text-field mono-text" placeholder="1500" min="1" step="1" />
               </div>
-              <div class="field-group">
-                <label for="regContactInput" data-i18n="regContactLabel">Mobile No. (10 digits)</label>
-                <input type="tel" id="regContactInput" class="text-field mono-text" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="9876543210" required autocomplete="off" />
-              </div>
+              <div id="otherWeightFeedback" class="field-feedback hidden" role="status"></div>
             </div>
-            <div id="regContactFeedback" class="field-feedback hidden" role="status"></div>
           </div>
 
-          <!-- Live Allocation Preview -->
+          <!-- Automatic Allocation Preview / Result -->
           <div id="liveAllocPreview" class="alloc-preview" aria-live="polite">
             <div class="preview-head">
-              <span class="eyebrow" data-i18n="livePreview">Live Allocation Preview</span>
+              <span class="eyebrow" data-i18n="livePreview">Automatic Allocation (Simulated)</span>
               <span id="previewBadge" class="status-badge">—</span>
             </div>
             <div id="previewBody" class="preview-body">
-              <span class="muted-text" data-i18n="enterWeightPrompt">Enter registration plate and vehicle weight to compute optimal bay.</span>
+              <span class="muted-text" data-i18n="enterWeightPrompt">Enter vehicle registration number and type to auto-assign optimal stack.</span>
             </div>
           </div>
 
-          <button type="button" id="toAllocateBtn" class="btn-primary full-w mt-auto" disabled>
-            <span data-i18n="reviewAlloc">Review Smart Allocation</span> →
-          </button>
-        </section>
-
-        <!-- 3. SMART ALLOCATION & TICKET SCREEN -->
-        <section id="viewAllocate" class="view hidden" aria-label="Smart Allocation">
-          <div class="view-head">
-            <button type="button" class="back-btn" data-back="Register" aria-label="Back">←</button>
-            <h2 data-i18n="allocTitle">Smart Allocation</h2>
-          </div>
-
-          <div id="allocDecisionCard" class="decision-card"></div>
-
-          <div class="zone-compare-list" id="zoneCompareList" aria-label="Zone capacity comparison"></div>
-
           <div id="ticketOutputCard" class="ticket-paper hidden"></div>
 
-          <button type="button" id="confirmAllocBtn" class="btn-primary full-w mt-auto" data-i18n="confirmParkBtn">
-            Confirm Allocation &amp; Issue Ticket
+          <button type="button" id="confirmParkBtn" class="btn-primary full-w mt-auto" disabled data-i18n="confirmParkBtn">
+            Confirm Parking
           </button>
           <button type="button" id="allocDoneBtn" class="btn-secondary full-w hidden" data-i18n="viewStructureBtn">
             View in Live Structure
           </button>
         </section>
 
-        <!-- 4. LIVE PARKING STRUCTURE SCREEN -->
+        <!-- 4. LIVE PARKING STRUCTURE SCREEN (2-Level: Level 1 = 4 Zones, Level 2 = 10 Stacks) -->
         <section id="viewStructure" class="view hidden" aria-label="Live Parking Structure">
-          <div class="view-head">
-            <h2 data-i18n="structureTitle">Live Parking Structure</h2>
-            <span class="view-meta mono-text" id="shuttleStatusBadge">Shuttle: Idle</span>
+          <!-- LEVEL 1: Four Separate Zones -->
+          <div id="zoneSelectLevel" class="level-pane">
+            <div class="view-head">
+              <h2 data-i18n="structureTitle">Stack Parking Zones</h2>
+              <span class="view-meta mono-text" id="shuttleStatusBadge">Simulated Data</span>
+            </div>
+            <div id="zoneCardsGrid" class="zone-cards-grid" aria-label="Select a parking zone"></div>
           </div>
 
-          <!-- Top-Down Horizontal Transfer Shuttle Corridor -->
-          <div class="shuttle-corridor" aria-label="Top-down automated horizontal transfer shuttle lane">
-            <div class="entry-gate mono-text" data-i18n="entryGate">ENTRY →</div>
-            <div class="corridor-track">
-              <div class="lane-dashes" aria-hidden="true"></div>
-              <div class="shuttle-unit" id="shuttleUnit">
-                <span class="mono-text">SHUTTLE</span>
+          <!-- LEVEL 2: Selected Zone's 10 Vertical Stacks -->
+          <div id="zoneDetailLevel" class="level-pane hidden">
+            <div class="zone-detail-head">
+              <button type="button" id="backToZonesBtn" class="btn-ghost back-zones-btn">← BACK TO ZONES</button>
+              <h2 id="zoneDetailHeading" class="zone-detail-title">ZONE 1 – PARKING STRUCTURE</h2>
+            </div>
+
+            <!-- Color Legend -->
+            <div class="pk-card">
+              <div class="pk-legend" aria-label="Parking status legend">
+                <span class="leg-item"><i class="dot dot-avail"></i>Available</span>
+                <span class="leg-item"><i class="dot dot-occ"></i>Occupied</span>
+                <span class="leg-item"><i class="dot dot-res"></i>Reserved</span>
+                <span class="leg-item"><i class="dot dot-unavail"></i>Unavailable</span>
               </div>
             </div>
-            <div class="exit-gate mono-text" data-i18n="exitGate">→ EXIT</div>
-          </div>
 
-          <!-- Horizontally Scrollable Top-Down Bays (Zones A-D) -->
-          <div class="facility-scroll" aria-label="Horizontal parking bays top-down view">
-            <div class="facility-deck" id="structureZonesGrid"></div>
+            <!-- All 10 Vertical Stacks of Selected Zone -->
+            <div id="structureZonesGrid" class="pk-stacks-grid vert" aria-label="Zone vertical parking stacks"></div>
+
+            <!-- Selected Stack Details -->
+            <div id="stackDetailCard" class="pk-card" aria-live="polite">
+              <div class="pk-row-between">
+                <span class="eyebrow">Selected Stack Details</span>
+                <span class="pk-status-badge avail" id="detStackStatus">Available</span>
+              </div>
+              <div class="pk-detail-grid" id="stackDetailBody"></div>
+            </div>
           </div>
         </section>
 
@@ -194,8 +184,8 @@
           </div>
 
           <div class="field-group">
-            <label for="lookupInput" data-i18n="lookupLabel">Enter Plate Number or Ticket ID</label>
-            <input type="text" id="lookupInput" class="text-field mono-text" placeholder="TN 37 AB 1234 or SP-101" maxlength="16" />
+            <label for="lookupInput" data-i18n="lookupLabel">Vehicle Registration Number</label>
+            <input type="text" id="lookupInput" class="text-field mono-text" placeholder="TN 37 AB 1234" maxlength="16" />
           </div>
 
           <div id="parkedQuickChips" class="quick-chips" aria-label="Currently parked vehicles"></div>
@@ -203,7 +193,7 @@
           <div id="retrieveInfoCard" class="decision-card hidden"></div>
 
           <button type="button" id="requestRetrieveBtn" class="btn-primary full-w mt-auto" disabled data-i18n="requestRetrievalBtn">
-            Request Fast Retrieval
+            Retrieve Vehicle
           </button>
         </section>
 
@@ -238,31 +228,7 @@
           </button>
         </section>
 
-        <!-- 8. ADMIN DASHBOARD SCREEN -->
-        <section id="viewAdmin" class="view hidden" aria-label="Admin Dashboard">
-          <div class="view-head">
-            <h2 data-i18n="adminTitle">Admin Dashboard</h2>
-          </div>
-
-          <div class="kpi-row">
-            <div class="kpi-tile">
-              <span class="eyebrow" data-i18n="revenueLabel">Revenue</span>
-              <strong id="adminRevenue">₹0</strong>
-            </div>
-            <div class="kpi-tile">
-              <span class="eyebrow" data-i18n="tripsLabel">Completed</span>
-              <strong id="adminTrips">0</strong>
-            </div>
-            <div class="kpi-tile">
-              <span class="eyebrow" data-i18n="occLabel">Occupied</span>
-              <strong id="adminOcc">2/8</strong>
-            </div>
-          </div>
-
-          <div id="adminBaysList" class="admin-list"></div>
-        </section>
-
-        <!-- 9. ACCESSIBILITY & SETTINGS SCREEN -->
+        <!-- 8. ACCESSIBILITY & SETTINGS SCREEN -->
         <section id="viewSettings" class="view hidden" aria-label="Accessibility and Settings">
           <div class="view-head">
             <button type="button" class="back-btn" data-back="Home" aria-label="Back">←</button>
@@ -320,10 +286,6 @@
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           <span data-i18n="navRetrieve">Retrieve</span>
         </button>
-        <button type="button" role="tab" class="nav-tab" data-nav="Admin" aria-selected="false">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <span data-i18n="navAdmin">Admin</span>
-        </button>
       </nav>
 
       <!-- First-Time Guide Sheet -->
@@ -334,7 +296,7 @@
             <button type="button" id="closeGuideBtn" class="close-sheet" aria-label="Close">✕</button>
           </div>
           <ul class="guide-points">
-            <li data-i18n="guide1">Horizontal Independent Bays across Zones A–D (1,000 to 2,500 kg simulated limits).</li>
+            <li data-i18n="guide1">Vertical Stack Parking across Zones 1–4 (10 stacks per zone, 40 stacks total).</li>
             <li data-i18n="guide2">Smart Allocation picks the lowest suitable weight zone with fastest retrieval.</li>
             <li data-i18n="guide3">Retrieval uses a single automated shuttle with queue protection—no other cars are moved.</li>
             <li data-i18n="guide4">Use Settings (⚙) for Tamil, High Contrast Mode, Senior Mode, and Attendant Help.</li>
@@ -344,6 +306,7 @@
       </div>
     </main>
   </div>
+  <script src="vehicle_specs.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

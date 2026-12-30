@@ -5,7 +5,7 @@
   const I18N = {
     en: {
       appTitle: "StackParking",
-      appSubtitle: "Horizontal Shuttle • Zones A–D",
+      appSubtitle: "Vertical Stack Parking • Zones 1–4",
       estopShort: "E-Stop",
       systemStatus: "System Status",
       statusOperational: "Operational",
@@ -59,7 +59,7 @@
       navRetrieve: "Retrieve",
       navAdmin: "Admin",
       gotIt: "Get Started",
-      guide1: "Horizontal Independent Bays across Zones A–D (1,000 to 2,500 kg simulated limits).",
+      guide1: "Vertical Stack Parking across Zones 1–4 (10 stacks per zone, 40 stacks total).",
       guide2: "Smart Allocation picks the lowest suitable weight zone with fastest retrieval.",
       guide3: "Retrieval uses a single automated shuttle with queue protection—no other cars are moved.",
       guide4: "Use Settings (⚙) for Tamil, High Contrast Mode, Senior Mode, and Attendant Help.",
@@ -79,7 +79,7 @@
     },
     ta: {
       appTitle: "ஸ்டாக் பார்க்கிங்",
-      appSubtitle: "கிடைமட்ட ஷட்டில் • மண்டலம் A–D",
+      appSubtitle: "செங்குத்து ஸ்டாக் பார்க்கிங் • மண்டலம் 1–4",
       estopShort: "நிறுத்து",
       systemStatus: "அமைப்பு நிலை",
       statusOperational: "செயல்பாட்டில்",
@@ -133,7 +133,7 @@
       navRetrieve: "எடு",
       navAdmin: "நிர்வாகம்",
       gotIt: "தொடங்கு",
-      guide1: "மண்டலம் A–D (1,000–2,500 கிலோ) தனித்தனி கிடைமட்ட இடங்கள்.",
+      guide1: "மண்டலம் 1–4 (ஒவ்வொன்றிலும் 10 அடுக்குகள், மொத்தம் 40 அடுக்குகள்).",
       guide2: "ஸ்மார்ட் ஒதுக்கீடு குறைந்த பொருத்தமான எடை மண்டலத்தைத் தேர்ந்தெடுக்கும்.",
       guide3: "மற்ற வாகனங்களை நகர்த்தாமல் ஷட்டில் மூலம் விரைவு எடுப்பு.",
       guide4: "தமிழ், உயர் மாறுபாடு மற்றும் உதவிக்கு அமைப்புகள் (⚙) செல்லவும்.",
@@ -153,28 +153,69 @@
     }
   };
 
+  const MANUFACTURER_SPECS = window.MANUFACTURER_SPECS_DB || [];
+  const SAFETY_MARGIN_KG = 100;
+
   const ZONES = [
-    { id: "A", name: "Zone A", maxKg: 1000 },
-    { id: "B", name: "Zone B", maxKg: 1500 },
-    { id: "C", name: "Zone C", maxKg: 2000 },
-    { id: "D", name: "Zone D", maxKg: 2500 }
+    { id: "1", name: "Zone 1", maxKg: 1000, maxLengthMm: 4000, maxWidthMm: 1750, maxHeightMm: 1650 },
+    { id: "2", name: "Zone 2", maxKg: 1500, maxLengthMm: 4600, maxWidthMm: 1850, maxHeightMm: 1750 },
+    { id: "3", name: "Zone 3", maxKg: 2000, maxLengthMm: 4900, maxWidthMm: 1950, maxHeightMm: 1850 },
+    { id: "4", name: "Zone 4", maxKg: 2500, maxLengthMm: 5300, maxWidthMm: 2100, maxHeightMm: 2050 }
   ];
 
-  // Horizontal independent bays with configured shuttle retrieval durations (seconds)
-  const bays = [
-    { id: "A1", zone: "A", maxKg: 1000, retrievalSec: 4.0, maintenance: false, vehicle: { reg: "TN 37 AB 1234", type: "Hatchback", weightKg: 820, owner: "Arun K", contact: "9876501122", ticketId: "SP-101", entryTime: Date.now() - 80 * 60000 } },
-    { id: "A2", zone: "A", maxKg: 1000, retrievalSec: 4.5, maintenance: false, vehicle: null },
-    { id: "B1", zone: "B", maxKg: 1500, retrievalSec: 5.5, maintenance: false, vehicle: null },
-    { id: "B2", zone: "B", maxKg: 1500, retrievalSec: 6.0, maintenance: false, vehicle: null },
-    { id: "C1", zone: "C", maxKg: 2000, retrievalSec: 7.0, maintenance: false, vehicle: { reg: "TN 38 CD 5678", type: "SUV", weightKg: 1850, owner: "Priya S", contact: "9876503344", ticketId: "SP-102", entryTime: Date.now() - 40 * 60000 } },
-    { id: "C2", zone: "C", maxKg: 2000, retrievalSec: 7.5, maintenance: false, vehicle: null },
-    { id: "D1", zone: "D", maxKg: 2500, retrievalSec: 8.5, maintenance: false, vehicle: null },
-    { id: "D2", zone: "D", maxKg: 2500, retrievalSec: 9.0, maintenance: false, vehicle: null }
-  ];
+  // 4 Zones × 10 Stacks = 40 Stacks (Z1-S1..Z1-S10, Z2-S1..Z2-S10, Z3-S1..Z3-S10, Z4-S1..Z4-S10)
+  const bays = (() => {
+    const list = [];
+    ZONES.forEach((z, zIdx) => {
+      for (let i = 1; i <= 10; i++) {
+        const id = `Z${z.id}-S${i}`;
+        const isMaint = i === 6;
+        const isRes = i === 4 || (zIdx === 0 && i === 7);
+        const isFullOcc = i === 3;
+        const isUpperOcc = i === 2 || i === 5 || (i === 1 && (z.id === "1" || z.id === "3"));
+        let vehicle = null;
+        if (id === "Z1-S1") {
+          vehicle = { reg: "TN 37 AB 1234", type: "Maruti Suzuki", weightKg: 1150, ticketId: "SP-101", entryTime: Date.now() - 80 * 60000 };
+        } else if (id === "Z3-S1") {
+          vehicle = { reg: "TN 38 CD 5678", type: "Mahindra", weightKg: 1850, ticketId: "SP-102", entryTime: Date.now() - 40 * 60000 };
+        } else if (isFullOcc || isUpperOcc) {
+          vehicle = { reg: `TN 37 Z${z.id} ${1100 + zIdx * 100 + i}`, type: "Hyundai", weightKg: Math.min(z.maxKg - 150, 1350), ticketId: `SP-${200 + zIdx * 10 + i}`, entryTime: Date.now() - 25 * 60000 };
+        }
+
+        const positions = isMaint
+          ? [{ label: "Upper", state: "unavailable", plate: null }, { label: "Lower", state: "unavailable", plate: null }]
+          : isRes
+          ? [{ label: "Upper", state: "reserved", plate: null }, { label: "Lower", state: i === 7 ? "reserved" : "available", plate: null }]
+          : isFullOcc
+          ? [{ label: "Upper", state: "occupied", plate: vehicle.reg, vehicleType: vehicle.type }, { label: "Lower", state: "occupied", plate: vehicle.reg, vehicleType: vehicle.type }]
+          : isUpperOcc
+          ? [{ label: "Upper", state: "occupied", plate: vehicle.reg, vehicleType: vehicle.type }, { label: "Lower", state: "available", plate: null }]
+          : [{ label: "Upper", state: "available", plate: null }, { label: "Lower", state: "available", plate: null }];
+
+        list.push({
+          id,
+          zone: z.id,
+          stackNum: i,
+          maxKg: z.maxKg,
+          retrievalSec: 4.0 + zIdx * 1.2 + i * 0.2,
+          maintenance: isMaint,
+          reserved: isRes && positions.every((p) => p.state !== "available"),
+          vehicle,
+          positions
+        });
+      }
+    });
+    return list;
+  })();
 
   const state = {
     lang: "en",
     activeView: "Home",
+    structureLevel: "zones", // "zones" (Level 1) | "zone" (Level 2)
+    activeZone: "1",
+    selectedStackId: "Z1-S1",
+    selectedMfrId: null,
+    vehicleSearchQuery: "",
     emergencyStop: false,
     spokenFeedback: false,
     draft: null,
@@ -259,28 +300,98 @@
   // 2. Skip occupied or maintenance bays
   // 3. Pick lowest-capacity suitable zone (avoid wasting high-capacity spaces)
   // 4. Within suitable bays, prioritize fastest independent retrieval time
+  // Intelligent Automatic Allocation (Applies 100 kg safety margin, fewest retrieval movements, smallest suitable zone, fastest retrieval)
   function allocateOptimalBay(weightKg) {
-    const eligible = bays
-      .filter((b) => !b.vehicle && !b.maintenance && b.maxKg >= weightKg)
-      .sort((a, b) => (a.maxKg !== b.maxKg ? a.maxKg - b.maxKg : a.retrievalSec - b.retrievalSec));
+    const effectiveLoadKg = weightKg + SAFETY_MARGIN_KG;
+    const candidates = [];
+    bays.forEach((b) => {
+      if (b.maintenance || b.reserved || b.maxKg < effectiveLoadKg) return;
+      const lower = b.positions.find((p) => p.label === "Lower");
+      const lowerOcc = lower && lower.state === "occupied";
+      b.positions.forEach((pos) => {
+        if (pos.state !== "available") return;
+        const movementsRequired = pos.label === "Lower" ? 0 : (lowerOcc ? 1 : 0);
+        candidates.push({ bay: b, pos, movementsRequired });
+      });
+    });
 
-    if (eligible.length === 0) {
-      return { eligible: false, bay: null, reason: t("errNoZoneFits") };
+    candidates.sort((a, b) => {
+      if (a.movementsRequired !== b.movementsRequired) return a.movementsRequired - b.movementsRequired;
+      if (a.bay.maxKg !== b.bay.maxKg) return a.bay.maxKg - b.bay.maxKg;
+      return a.bay.retrievalSec - b.bay.retrievalSec;
+    });
+
+    if (candidates.length === 0) {
+      return { eligible: false, bay: null, pos: null, reason: "No suitable parking space is currently available." };
     }
-    const chosen = eligible[0];
-    const zoneObj = ZONES.find((z) => z.id === chosen.zone);
+    const chosen = candidates[0];
+    const zoneObj = ZONES.find((z) => z.id === chosen.bay.zone);
     return {
       eligible: true,
-      bay: chosen,
+      bay: chosen.bay,
+      pos: chosen.pos,
       zone: zoneObj,
-      reason: `Lowest suitable capacity (${chosen.maxKg.toLocaleString()} kg) for ${weightKg.toLocaleString()} kg vehicle with fastest independent retrieval (${chosen.retrievalSec.toFixed(1)}s).`
+      effectiveLoadKg,
+      movementsRequired: chosen.movementsRequired,
+      reason: `Auto-assigned ${zoneObj.name} • ${chosen.bay.id} (${chosen.pos.label}) — ${effectiveLoadKg.toLocaleString()} kg w/ margin, ${chosen.movementsRequired} move(s).`
     };
+  }
+
+  function renderVehicleModelList() {
+    const listEl = document.getElementById("vehicleModelList");
+    const barEl = document.getElementById("selectedVehicleBar");
+    if (!listEl) return;
+
+    const q = state.vehicleSearchQuery.trim().toLowerCase();
+    const filtered = MANUFACTURER_SPECS.filter((item) => !q || item.manufacturer.toLowerCase().includes(q));
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<span class="muted-text" style="padding:6px">No matching manufacturer. Select "Other".</span>`;
+    } else {
+      listEl.innerHTML = `<div class="vm-options-wrap">
+        ${filtered.map((m) => `
+          <button type="button" class="vm-option${state.selectedMfrId === m.id ? " active" : ""}" data-mfr-id="${m.id}" role="option" aria-selected="${state.selectedMfrId === m.id}">
+            ${m.manufacturer}
+          </button>
+        `).join("")}
+      </div>`;
+
+      listEl.querySelectorAll(".vm-option").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedMfrId = btn.dataset.mfrId;
+          renderVehicleModelList();
+          updateRegistrationPreview();
+        });
+      });
+    }
+
+    const sel = MANUFACTURER_SPECS.find((m) => m.id === state.selectedMfrId);
+    if (sel) {
+      barEl.classList.remove("hidden");
+      barEl.innerHTML = `<span>Manufacturer: <strong>${sel.manufacturer}</strong></span><span>✓</span>`;
+    } else {
+      barEl.classList.add("hidden");
+    }
+  }
+
+  function findVehicleLocation(queryCompact) {
+    for (const b of bays) {
+      for (const pos of b.positions) {
+        if (pos.state === "occupied" && pos.plate && pos.plate.replace(/\s+/g, "") === queryCompact) {
+          const lower = b.positions.find((p) => p.label === "Lower");
+          const moves = pos.label === "Upper" && lower && lower.state === "occupied" ? 1 : 0;
+          return { bay: b, pos, movementsRequired: moves };
+        }
+      }
+    }
+    return null;
   }
 
   function switchView(name) {
     state.activeView = name;
-    ["Home", "Register", "Allocate", "Structure", "Retrieve", "Monitor", "Payment", "Admin", "Settings"].forEach((v) => {
+    ["Home", "Register", "Allocate", "Structure", "Retrieve", "Monitor", "Payment", "Settings"].forEach((v) => {
       const el = document.getElementById(`view${v}`);
+      if (!el) return;
       el.classList.toggle("hidden", v !== name);
       el.classList.toggle("active", v === name);
     });
@@ -294,18 +405,18 @@
 
   function updateRegistrationPreview() {
     const plateInput = document.getElementById("regPlateInput");
-    const weightInput = document.getElementById("regWeightInput");
-    const contactInput = document.getElementById("regContactInput");
     const plateFb = document.getElementById("regPlateFeedback");
-    const weightFb = document.getElementById("regWeightFeedback");
-    const contactFb = document.getElementById("regContactFeedback");
+    const detectedCard = document.getElementById("detectedWeightCard");
+    const otherGroup = document.getElementById("otherFieldsGroup");
+    const otherWeightInput = document.getElementById("otherWeightInput");
+    const otherWeightFb = document.getElementById("otherWeightFeedback");
     const previewBadge = document.getElementById("previewBadge");
     const previewBody = document.getElementById("previewBody");
-    const toAllocBtn = document.getElementById("toAllocateBtn");
+    const confirmBtn = document.getElementById("confirmParkBtn");
 
     const pRes = validatePlate(plateInput.value);
-    const wRes = validateWeight(weightInput.value);
-    const phRes = validatePhoneDetails(contactInput.value);
+    const spec = MANUFACTURER_SPECS.find((m) => m.id === state.selectedMfrId) || null;
+    const isOther = Boolean(spec && spec.isOther);
 
     plateInput.classList.remove("is-valid", "is-invalid");
     plateFb.classList.remove("valid", "error");
@@ -323,202 +434,290 @@
       plateFb.textContent = `⚠ ${t(pRes.errorKey)}`;
     }
 
-    weightInput.classList.remove("is-valid", "is-invalid");
-    weightFb.classList.remove("valid", "error");
-    if (weightInput.value === "") {
-      weightFb.classList.add("hidden");
-    } else if (wRes.valid) {
-      weightInput.classList.add("is-valid");
-      weightFb.classList.add("hidden");
+    // Conditional UI: Scenario A (Listed Manufacturer) vs Scenario B (OTHER)
+    let resolvedWeightKg = null;
+    let resolvedLabel = "";
+
+    if (!spec) {
+      detectedCard.classList.add("hidden");
+      otherGroup.classList.add("hidden");
+    } else if (isOther) {
+      detectedCard.classList.add("hidden");
+      otherGroup.classList.remove("hidden");
+      const wRes = validateWeight(otherWeightInput.value);
+      otherWeightInput.classList.remove("is-valid", "is-invalid");
+      otherWeightFb.classList.remove("valid", "error");
+      if (otherWeightInput.value === "") {
+        otherWeightFb.classList.add("hidden");
+      } else if (wRes.valid) {
+        otherWeightInput.classList.add("is-valid");
+        otherWeightFb.classList.add("hidden");
+      } else {
+        otherWeightInput.classList.add("is-invalid");
+        otherWeightFb.classList.remove("hidden");
+        otherWeightFb.classList.add("error");
+        otherWeightFb.textContent = `⚠ ${t(wRes.errorKey)}`;
+      }
+      if (wRes.valid) {
+        resolvedWeightKg = wRes.kg;
+        resolvedLabel = "Other";
+      }
     } else {
-      weightInput.classList.add("is-invalid");
-      weightFb.classList.remove("hidden");
-      weightFb.classList.add("error");
-      weightFb.textContent = `⚠ ${t(wRes.errorKey)}`;
+      otherGroup.classList.add("hidden");
+      detectedCard.classList.remove("hidden");
+      resolvedWeightKg = spec.estimatedWeightKg;
+      resolvedLabel = spec.manufacturer;
+      detectedCard.innerHTML = `
+        <div class="preview-head"><strong>${spec.manufacturer}</strong><span class="status-badge ok">Est. ${resolvedWeightKg.toLocaleString()} kg</span></div>
+        <div>Estimated Reference Weight: <strong>${resolvedWeightKg.toLocaleString()} kg</strong> (Range: ${spec.weightRangeKg})</div>
+        <div class="muted-text">Conservative manufacturer-level estimate (+${SAFETY_MARGIN_KG} kg safety margin)</div>
+      `;
     }
 
-    contactInput.classList.remove("is-valid", "is-invalid");
-    contactFb.classList.remove("valid", "error");
-    if (contactInput.value === "") {
-      contactFb.classList.add("hidden");
-    } else if (phRes.valid) {
-      contactInput.classList.add("is-valid");
-      contactFb.classList.remove("hidden");
-      contactFb.classList.add("valid");
-      contactFb.textContent = `✓ ${t("phoneValidOk")}`;
-    } else {
-      contactInput.classList.add("is-invalid");
-      contactFb.classList.remove("hidden");
-      contactFb.classList.add("error");
-      contactFb.textContent = `⚠ ${t(phRes.errorKey)}`;
-    }
-
-    const dupBay = pRes.valid ? bays.find((b) => b.vehicle && b.vehicle.reg === pRes.formatted) : null;
-    if (dupBay) {
+    const dupLoc = pRes.valid ? findVehicleLocation(pRes.formatted.replace(/\s+/g, "")) : null;
+    if (dupLoc) {
       previewBadge.textContent = "Duplicate";
       previewBadge.className = "status-badge bad";
-      previewBody.innerHTML = `<span>${t("errDuplicate")} <strong>${dupBay.id}</strong>.</span>`;
-      toAllocBtn.disabled = true;
+      previewBody.innerHTML = `<span>${t("errDuplicate")} <strong>${dupLoc.bay.id} (${dupLoc.pos.label})</strong>.</span>`;
+      confirmBtn.disabled = true;
       return;
     }
 
-    if (!pRes.valid || !wRes.valid) {
+    if (!pRes.valid || !spec || resolvedWeightKg === null) {
       previewBadge.textContent = "—";
       previewBadge.className = "status-badge";
-      previewBody.innerHTML = `<span class="muted-text">${t("enterWeightPrompt")}</span>`;
-      toAllocBtn.disabled = true;
+      previewBody.innerHTML = `<span class="muted-text">${isOther ? "Enter approximate vehicle weight in kg." : "Enter registration number and select manufacturer."}</span>`;
+      confirmBtn.disabled = true;
       return;
     }
 
-    const alloc = allocateOptimalBay(wRes.kg);
+    const alloc = allocateOptimalBay(resolvedWeightKg);
     if (!alloc.eligible) {
-      previewBadge.textContent = "Rejected";
+      previewBadge.textContent = "Unavailable";
       previewBadge.className = "status-badge bad";
-      previewBody.innerHTML = `<strong>Vehicle weight: ${wRes.kg.toLocaleString()} kg</strong><span>${alloc.reason}</span>`;
-      toAllocBtn.disabled = true;
+      previewBody.innerHTML = `<span>No suitable parking space is currently available.</span>`;
+      confirmBtn.disabled = true;
       return;
     }
 
-    previewBadge.textContent = "Eligible";
+    previewBadge.textContent = "Ready";
     previewBadge.className = "status-badge ok";
     previewBody.innerHTML = `
-      <div>Vehicle weight: <strong>${wRes.kg.toLocaleString()} kg</strong></div>
-      <div>Recommended: <strong>${alloc.zone.name} (Bay ${alloc.bay.id})</strong> • Capacity: <strong>${alloc.bay.maxKg.toLocaleString()} kg</strong></div>
+      <div>Vehicle: <strong class="mono-text">${pRes.formatted}</strong> • ${resolvedLabel} (~${resolvedWeightKg.toLocaleString()} kg)</div>
+      <div>Allocated Zone: <strong>${alloc.zone.name}</strong> • Stack: <strong>${alloc.bay.id} (${alloc.pos.label})</strong></div>
       <div class="muted-text">${alloc.reason}</div>
     `;
     state.draft = {
       reg: pRes.formatted,
-      type: document.getElementById("regTypeSelect").value,
-      weightKg: wRes.kg,
-      owner: document.getElementById("regOwnerInput").value.trim() || "Guest Driver",
-      contact: contactInput.value,
+      type: resolvedLabel,
+      weightKg: resolvedWeightKg,
       alloc
     };
-    toAllocBtn.disabled = state.emergencyStop || !phRes.valid;
+    confirmBtn.disabled = state.emergencyStop;
   }
 
-  function renderAllocateView() {
-    if (!state.draft) return;
-    const { reg, type, weightKg, owner, alloc } = state.draft;
-    const decisionCard = document.getElementById("allocDecisionCard");
-    decisionCard.innerHTML = `
-      <div class="preview-head">
-        <strong class="mono-text">${reg} (${type})</strong>
-        <span class="status-badge ok">${alloc.zone.name} • ${alloc.bay.id}</span>
-      </div>
-      <div>Owner: <strong>${owner}</strong> • Registered Weight: <strong>${weightKg.toLocaleString()} kg</strong></div>
-      <div class="muted-text">${alloc.reason}</div>
-    `;
-
-    const compareList = document.getElementById("zoneCompareList");
-    compareList.innerHTML = ZONES.map((z) => {
-      const freeInZone = bays.filter((b) => b.zone === z.id && !b.vehicle && !b.maintenance).length;
-      const fits = z.maxKg >= weightKg;
-      const isChosen = z.id === alloc.zone.id;
-      const status = !fits ? "Over Capacity" : freeInZone === 0 ? "Full" : isChosen ? "Selected (Optimal)" : `${freeInZone} Free (Higher Cap)`;
-      return `<div class="compare-row ${isChosen ? "chosen" : ""}">
-        <span><strong>${z.name}</strong> (Max ${z.maxKg.toLocaleString()} kg)</span>
-        <span>${status}</span>
-      </div>`;
-    }).join("");
-  }
-
-  function confirmAllocation() {
+  function confirmParking() {
     if (state.emergencyStop) return notify(t("errEstopActive"), "danger");
-    if (!state.draft || !isValidPhoneNumber(state.draft.contact)) {
-      return notify(t("errPhoneLen"), "danger");
+    if (!state.draft) return;
+    if (findVehicleLocation(state.draft.reg.replace(/\s+/g, ""))) {
+      return notify(`${t("errDuplicate")} ${state.draft.reg}`, "danger");
     }
     const freshAlloc = allocateOptimalBay(state.draft.weightKg);
-    if (!freshAlloc.eligible) return notify(freshAlloc.reason, "danger");
+    if (!freshAlloc.eligible) {
+      notify("No suitable parking space is currently available.", "danger");
+      return;
+    }
 
     const bay = freshAlloc.bay;
+    const pos = freshAlloc.pos;
     const ticketId = `SP-${Math.floor(100 + Math.random() * 900)}`;
+    const entryTime = Date.now();
+
+    pos.state = "occupied";
+    pos.plate = state.draft.reg;
+    pos.vehicleType = state.draft.type;
+    pos.weightKg = state.draft.weightKg;
+    pos.entryTime = entryTime;
+    pos.ticketId = ticketId;
+
     bay.vehicle = {
       reg: state.draft.reg,
       type: state.draft.type,
       weightKg: state.draft.weightKg,
-      owner: state.draft.owner,
-      contact: state.draft.contact,
       ticketId,
-      entryTime: Date.now()
+      entryTime
     };
 
+    state.activeZone = freshAlloc.zone.id;
+    state.selectedStackId = bay.id;
+
     const tkCard = document.getElementById("ticketOutputCard");
-    const dt = new Date(bay.vehicle.entryTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     tkCard.innerHTML = `
-      <div class="ticket-banner"><strong class="mono-text">${ticketId}</strong><span class="pass-badge">ACTIVE PASS</span></div>
+      <div class="ticket-banner"><strong class="mono-text">${ticketId}</strong><span class="pass-badge">ASSIGNED (SIMULATED)</span></div>
       <div class="ticket-body-rows">
-        <div class="ticket-row"><span>Vehicle</span><strong class="mono-text">${bay.vehicle.reg}</strong></div>
-        <div class="ticket-row"><span>Type / Weight</span><strong>${bay.vehicle.type} • ${bay.vehicle.weightKg.toLocaleString()} kg</strong></div>
-        <div class="ticket-row"><span>Assigned Bay</span><strong class="mono-text">${bay.id} (Max ${bay.maxKg.toLocaleString()} kg)</strong></div>
-        <div class="ticket-row"><span>Est. Retrieval</span><strong>${bay.retrievalSec.toFixed(1)}s</strong></div>
-        <div class="ticket-row"><span>Entry Time</span><strong>${dt}</strong></div>
+        <div class="ticket-row"><span>Vehicle Registration</span><strong class="mono-text">${state.draft.reg}</strong></div>
+        <div class="ticket-row"><span>Vehicle Model</span><strong>${state.draft.type}</strong></div>
+        <div class="ticket-row"><span>Reference Weight</span><strong>${state.draft.weightKg.toLocaleString()} kg</strong></div>
+        <div class="ticket-row"><span>Allocated Zone</span><strong>${freshAlloc.zone.name}</strong></div>
+        <div class="ticket-row"><span>Allocated Stack</span><strong class="mono-text">${bay.id} (${pos.label})</strong></div>
+        <div class="ticket-row"><span>Parking Status</span><strong>Assigned</strong></div>
       </div>
     `;
     tkCard.classList.remove("hidden");
-    document.getElementById("confirmAllocBtn").classList.add("hidden");
+    document.getElementById("confirmParkBtn").classList.add("hidden");
     document.getElementById("allocDoneBtn").classList.remove("hidden");
-    notify(`Allocated ${bay.vehicle.reg} (${bay.vehicle.weightKg} kg) to ${bay.id}`, "ok");
+    notify(`Assigned ${state.draft.reg} (${state.draft.type}) to ${freshAlloc.zone.name} • ${bay.id}`, "ok");
     renderAll();
   }
 
-  const TOP_DOWN_CAR_SVG = `<svg width="36" height="58" viewBox="0 0 36 58" fill="none" aria-hidden="true">
-    <rect x="4" y="4" width="28" height="50" rx="8" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2"/>
-    <rect x="8" y="13" width="20" height="12" rx="3" fill="currentColor" fill-opacity="0.45"/>
-    <rect x="8" y="34" width="20" height="9" rx="2" fill="currentColor" fill-opacity="0.35"/>
-    <rect x="7" y="5" width="6" height="3" rx="1" fill="currentColor"/>
-    <rect x="23" y="5" width="6" height="3" rx="1" fill="currentColor"/>
-  </svg>`;
+  const CAR_ICON_SVG = `<svg width="20" height="12" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-5h14l2 5"/><rect x="2" y="9" width="20" height="3.5" rx="1"/><circle cx="6.5" cy="12.5" r="1.5" fill="currentColor"/><circle cx="17.5" cy="12.5" r="1.5" fill="currentColor"/></svg>`;
+  const BAY_ICON_SVG = `<svg width="16" height="12" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2" aria-hidden="true"><rect x="3" y="2" width="18" height="10" rx="2"/></svg>`;
+  const MAINT_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8"/></svg>`;
+
+  function getStackStatus(stack) {
+    const states = stack.positions.map((p) => p.state);
+    if (states.every((s) => s === "unavailable")) return "unavailable";
+    if (states.some((s) => s === "available")) return "available";
+    if (states.every((s) => s === "occupied")) return "occupied";
+    if (states.some((s) => s === "reserved")) return "reserved";
+    return "occupied";
+  }
+
+  function statusMeta(st) {
+    if (st === "available") return { cls: "avail", label: "Available" };
+    if (st === "occupied") return { cls: "occ", label: "Occupied" };
+    if (st === "reserved") return { cls: "res", label: "Reserved" };
+    return { cls: "unavail", label: "Unavailable" };
+  }
 
   function renderStructure() {
-    const grid = document.getElementById("structureZonesGrid");
-    grid.innerHTML = ZONES.map((z) => {
-      const zBays = bays.filter((b) => b.zone === z.id);
-      return `
-        <div class="zone-block">
-          <div class="zone-block-head">
-            <span>${z.name}</span>
-            <span class="mono-text">Max ${z.maxKg.toLocaleString()} kg</span>
-          </div>
-          <div class="bays-pair">
-            ${zBays.map((b) => {
-              const isRetr = state.activeRetrieval && state.activeRetrieval.bayId === b.id;
-              const cls = b.maintenance ? "maint" : b.vehicle ? "occ" : "free";
-              return `<div class="bay-cell ${cls} ${isRetr ? "retrieving" : ""}">
-                <strong class="mono-text">${b.id} • ${b.retrievalSec.toFixed(1)}s</strong>
-                ${
-                  b.maintenance
-                    ? `<span class="vacant-slot-mark">🔧 MAINT</span><span>Max ${b.maxKg.toLocaleString()} kg</span>`
-                    : b.vehicle
-                    ? `<div class="car-svg-wrap" title="${b.vehicle.reg}">${TOP_DOWN_CAR_SVG}</div>
-                       <span class="mono-text"><strong>${b.vehicle.reg}</strong></span>
-                       <span>${b.vehicle.weightKg.toLocaleString()} / ${b.maxKg.toLocaleString()} kg</span>`
-                    : `<span class="vacant-slot-mark">VACANT</span><span>Max ${b.maxKg.toLocaleString()} kg</span>`
-                }
-              </div>`;
-            }).join("")}
-          </div>
+    const level1 = document.getElementById("zoneSelectLevel");
+    const level2 = document.getElementById("zoneDetailLevel");
+    const isZoneLevel = state.structureLevel === "zone";
+    level1.classList.toggle("hidden", isZoneLevel);
+    level2.classList.toggle("hidden", !isZoneLevel);
+
+    // LEVEL 1: Four Separate Zone Cards
+    const cardsGrid = document.getElementById("zoneCardsGrid");
+    cardsGrid.innerHTML = "";
+    ZONES.forEach((z) => {
+      const zStacks = bays.filter((b) => b.zone === z.id);
+      const availStacks = zStacks.filter((s) => getStackStatus(s) === "available").length;
+      const occStacks = zStacks.filter((s) => getStackStatus(s) === "occupied").length;
+      const resStacks = zStacks.filter((s) => getStackStatus(s) === "reserved").length;
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "zone-select-card";
+      card.dataset.zone = z.id;
+      card.innerHTML = `
+        <div class="zone-card-head">
+          <span class="zone-card-title">ZONE ${z.id}</span>
+          <span class="zone-card-cap">Total stacks: 10 • Max ${z.maxKg.toLocaleString()} kg</span>
+        </div>
+        <div class="pk-zone-stats">
+          <span class="pk-stat-pill avail">Available: <strong>${availStacks}</strong></span>
+          <span class="pk-stat-pill occ">Occupied: <strong>${occStacks}</strong></span>
+          <span class="pk-stat-pill res">Reserved: <strong>${resStacks}</strong></span>
         </div>
       `;
-    }).join("");
+      card.addEventListener("click", () => {
+        state.activeZone = z.id;
+        state.selectedStackId = `Z${z.id}-S1`;
+        state.structureLevel = "zone";
+        renderStructure();
+      });
+      cardsGrid.appendChild(card);
+    });
 
-    const shuttleBadge = document.getElementById("shuttleStatusBadge");
-    const shuttleUnit = document.getElementById("shuttleUnit");
-    if (state.activeRetrieval) {
-      shuttleBadge.textContent = `Shuttle: ${state.activeRetrieval.bayId}`;
-      const idx = bays.findIndex((b) => b.id === state.activeRetrieval.bayId);
-      shuttleUnit.style.left = `${Math.min(72, 6 + idx * 9)}%`;
-    } else {
-      shuttleBadge.textContent = state.emergencyStop ? "Shuttle: E-STOP" : "Shuttle: Idle";
-      shuttleUnit.style.left = "4px";
+    if (!isZoneLevel) return;
+
+    // LEVEL 2: Selected Zone's 10 Vertical Stacks
+    document.getElementById("zoneDetailHeading").textContent = `ZONE ${state.activeZone} – PARKING STRUCTURE`;
+    const zoneStacks = bays.filter((b) => b.zone === state.activeZone);
+    const grid = document.getElementById("structureZonesGrid");
+    grid.className = "pk-stacks-grid vert";
+    grid.innerHTML = "";
+
+    zoneStacks.forEach((stack) => {
+      const st = getStackStatus(stack);
+      const meta = statusMeta(st);
+      const availCnt = stack.positions.filter((p) => p.state === "available").length;
+      const occCnt = stack.positions.filter((p) => p.state === "occupied").length;
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `pk-stack-card${state.selectedStackId === stack.id ? " selected" : ""}`;
+      card.dataset.stackId = stack.id;
+      card.setAttribute("aria-label", `Stack ${stack.stackNum}, ${stack.id}, ${meta.label}`);
+
+      const posHtml = stack.positions
+        .map((pos) => {
+          const pm = statusMeta(pos.state);
+          const icon = pos.state === "available" ? BAY_ICON_SVG : pos.state === "unavailable" ? MAINT_ICON_SVG : CAR_ICON_SVG;
+          const info = pos.state === "occupied" && pos.plate
+            ? `<span>${pos.label} · ${pos.plate}</span><span>${pos.vehicleType || "Vehicle"}</span>`
+            : `<span>${pos.label} · ${pm.label}</span>`;
+          return `<div class="pk-pos ${pm.cls}">${icon}${info}</div>`;
+        })
+        .join("");
+
+      card.innerHTML = `
+        <div class="pk-stack-head">
+          <span class="pk-stack-id">Stack ${stack.stackNum}</span>
+          <span class="pk-orient-tag">${stack.id}</span>
+        </div>
+        <div class="pk-positions vert">${posHtml}</div>
+        <div class="pk-stack-foot">
+          <span>${availCnt} Avail · ${occCnt} Occ</span>
+          <span class="pk-status-badge ${meta.cls}">${meta.label}</span>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        state.selectedStackId = stack.id;
+        renderStructure();
+      });
+      grid.appendChild(card);
+    });
+
+    const selStack = zoneStacks.find((s) => s.id === state.selectedStackId) || zoneStacks[0];
+    if (selStack) {
+      const sm = statusMeta(getStackStatus(selStack));
+      const detBadge = document.getElementById("detStackStatus");
+      detBadge.textContent = sm.label;
+      detBadge.className = `pk-status-badge ${sm.cls}`;
+
+      const availCnt = selStack.positions.filter((p) => p.state === "available").length;
+      const occPos = selStack.positions.filter((p) => p.state === "occupied");
+      const resCnt = selStack.positions.filter((p) => p.state === "reserved").length;
+      const vehInfo = occPos.length
+        ? occPos.map((p) => `${p.label}: ${p.plate} (${p.vehicleType || "Vehicle"})`).join(", ")
+        : "None";
+
+      document.getElementById("stackDetailBody").innerHTML = `
+        <div class="pk-det-item"><span class="eyebrow">Zone</span><strong>${selStack.zone}</strong></div>
+        <div class="pk-det-item"><span class="eyebrow">Stack</span><strong>${selStack.stackNum}</strong></div>
+        <div class="pk-det-item"><span class="eyebrow">Stack ID</span><strong>${selStack.id}</strong></div>
+        <div class="pk-det-item"><span class="eyebrow">Total Positions</span><strong>${selStack.positions.length}</strong></div>
+        <div class="pk-det-item"><span class="eyebrow">Available</span><strong>${availCnt}</strong></div>
+        <div class="pk-det-item"><span class="eyebrow">Occupied / Reserved</span><strong>${occPos.length} / ${resCnt}</strong></div>
+        <div class="pk-det-item" style="grid-column: 1 / -1;"><span class="eyebrow">Current Vehicle Info</span><strong>${vehInfo}</strong></div>
+      `;
     }
   }
 
   function renderRetrieveView() {
     const chips = document.getElementById("parkedQuickChips");
-    const parked = bays.filter((b) => b.vehicle);
-    chips.innerHTML = parked
-      .map((b) => `<button type="button" class="quick-chip" data-reg="${b.vehicle.reg}">${b.id} • ${b.vehicle.reg} (${b.vehicle.ticketId})</button>`)
+    const parked = [];
+    bays.forEach((b) => {
+      b.positions.forEach((p) => {
+        if (p.state === "occupied" && p.plate) {
+          parked.push({ bayId: b.id, reg: p.plate, type: p.vehicleType || "Vehicle" });
+        }
+      });
+    });
+    chips.innerHTML = parked.slice(0, 6)
+      .map((item) => `<button type="button" class="quick-chip" data-reg="${item.reg}">${item.bayId} • ${item.reg}</button>`)
       .join("");
     chips.querySelectorAll(".quick-chip").forEach((c) => {
       c.addEventListener("click", () => {
@@ -530,38 +729,41 @@
 
   function lookupVehicle() {
     const q = document.getElementById("lookupInput").value.toUpperCase().replace(/\s+/g, "");
-    const bay = bays.find(
-      (b) => b.vehicle && (b.vehicle.reg.replace(/\s+/g, "") === q || b.vehicle.ticketId.replace(/\s+/g, "") === q)
-    );
+    const loc = q ? findVehicleLocation(q) : null;
     const card = document.getElementById("retrieveInfoCard");
     const btn = document.getElementById("requestRetrieveBtn");
-    if (!bay) {
+    if (!loc) {
       card.classList.add("hidden");
       btn.disabled = true;
       state.selectedBayForRetrieval = null;
       return;
     }
-    state.selectedBayForRetrieval = bay.id;
+    const { bay, pos, movementsRequired } = loc;
+    const estSec = bay.retrievalSec + movementsRequired * 2.5 + state.retrievalQueue.length * 4.0;
+    state.selectedBayForRetrieval = { bayId: bay.id, reg: pos.plate, posLabel: pos.label, estSec, movementsRequired };
     card.classList.remove("hidden");
     card.innerHTML = `
-      <div class="preview-head"><strong class="mono-text">${bay.vehicle.reg}</strong><span class="status-badge ok">${bay.id}</span></div>
-      <div>Ticket: <strong class="mono-text">${bay.vehicle.ticketId}</strong> • Weight: <strong>${bay.vehicle.weightKg.toLocaleString()} kg</strong></div>
-      <div>Est. Retrieval Time: <strong>${bay.retrievalSec.toFixed(1)}s</strong> (Independent bay, 0 cars moved)</div>
+      <div class="preview-head"><strong class="mono-text">${pos.plate}</strong><span class="status-badge ok">Zone ${bay.zone} • ${bay.id}</span></div>
+      <div>Position: <strong>${pos.label}</strong> • Status: <strong>Parked (Simulated)</strong></div>
+      <div>Estimated Retrieval Time: <strong>${estSec.toFixed(1)}s</strong> (${movementsRequired} movement(s) required)</div>
     `;
     btn.disabled = state.emergencyStop || bay.maintenance;
     if (bay.maintenance) notify(t("errBayMaint"), "danger");
   }
 
   // INTELLIGENT SINGLE-SHUTTLE RETRIEVAL QUEUE
-  function requestRetrieval(bayId) {
+  function requestRetrieval(sel) {
     if (state.emergencyStop) return notify(t("errEstopActive"), "danger");
+    const bayId = typeof sel === "string" ? sel : sel.bayId;
     const bay = bays.find((b) => b.id === bayId);
-    if (!bay || !bay.vehicle) return;
+    if (!bay) return;
     if (bay.maintenance) return notify(t("errBayMaint"), "danger");
+    const reg = typeof sel === "object" && sel.reg ? sel.reg : (bay.vehicle ? bay.vehicle.reg : "");
+    const durationSec = typeof sel === "object" && sel.estSec ? sel.estSec : bay.retrievalSec;
 
     const alreadyQueued =
-      (state.activeRetrieval && state.activeRetrieval.bayId === bayId) ||
-      state.retrievalQueue.some((q) => q.bayId === bayId);
+      (state.activeRetrieval && state.activeRetrieval.reg === reg) ||
+      state.retrievalQueue.some((q) => q.reg === reg);
     if (alreadyQueued) {
       switchView("Monitor");
       return;
@@ -569,11 +771,10 @@
 
     state.retrievalQueue.push({
       bayId: bay.id,
-      reg: bay.vehicle.reg,
-      ticketId: bay.vehicle.ticketId,
-      durationSec: bay.retrievalSec,
+      reg,
+      durationSec,
       progress: 0,
-      stage: "Queued"
+      stage: "Retrieval requested (Simulated)"
     });
     switchView("Monitor");
     processRetrievalQueue();
@@ -658,44 +859,8 @@
     `;
   }
 
-  function renderAdmin() {
-    const occ = bays.filter((b) => b.vehicle).length;
-    document.getElementById("adminRevenue").textContent = `₹${state.revenue}`;
-    document.getElementById("adminTrips").textContent = String(state.completedTrips);
-    document.getElementById("adminOcc").textContent = `${occ}/${bays.length}`;
-    const list = document.getElementById("adminBaysList");
-    list.innerHTML = bays
-      .map(
-        (b) => `<div class="admin-bay-row">
-        <div>
-          <strong class="mono-text">${b.id}</strong> (${b.maxKg}kg) — ${b.maintenance ? "Maint." : b.vehicle ? `${b.vehicle.reg} (${b.vehicle.weightKg}kg)` : "Free"}
-        </div>
-        <div class="mini-actions">
-          <button type="button" class="mini-btn" data-maint="${b.id}">${b.maintenance ? "Enable" : "Maint."}</button>
-          ${b.vehicle ? `<button type="button" class="mini-btn" data-clear="${b.id}">Clear</button>` : ""}
-        </div>
-      </div>`
-      )
-      .join("");
-
-    list.querySelectorAll("[data-maint]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const b = bays.find((x) => x.id === btn.dataset.maint);
-        b.maintenance = !b.maintenance;
-        renderAll();
-      });
-    });
-    list.querySelectorAll("[data-clear]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const b = bays.find((x) => x.id === btn.dataset.clear);
-        b.vehicle = null;
-        renderAll();
-      });
-    });
-  }
-
   function renderAll() {
-    const free = bays.filter((b) => !b.vehicle && !b.maintenance).length;
+    const free = bays.filter((b) => !b.vehicle && !b.maintenance && !b.reserved).length;
     document.getElementById("homeFreeCount").textContent = String(free);
     const pill = document.getElementById("homeSysPill");
     const sysTxt = document.getElementById("homeSysText");
@@ -703,15 +868,14 @@
     sysTxt.textContent = state.emergencyStop ? t("statusStopped") : t("statusOperational");
 
     document.getElementById("homeZoneStrip").innerHTML = ZONES.map((z) => {
-      const zFree = bays.filter((b) => b.zone === z.id && !b.vehicle && !b.maintenance).length;
-      return `<div class="zone-mini"><strong>${z.name} • ${z.maxKg.toLocaleString()} kg</strong><span>${zFree}/2 Free</span></div>`;
+      const zFree = bays.filter((b) => b.zone === z.id && !b.vehicle && !b.maintenance && !b.reserved).length;
+      return `<div class="zone-mini"><strong>${z.name} • ${z.maxKg.toLocaleString()} kg</strong><span>${zFree}/10 Free</span></div>`;
     }).join("");
 
     renderStructure();
     renderRetrieveView();
     renderMonitor();
     renderPaymentView();
-    renderAdmin();
   }
 
   function applyI18n() {
@@ -727,17 +891,23 @@
   }
 
   // Wire events
-  document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.nav)));
+  document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.nav === "Structure") state.structureLevel = "zones";
+    switchView(b.dataset.nav);
+  }));
   document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.back)));
   document.getElementById("topSettingsBtn").addEventListener("click", () => switchView("Settings"));
   document.getElementById("goRegisterBtn").addEventListener("click", () => {
     document.getElementById("ticketOutputCard").classList.add("hidden");
-    document.getElementById("confirmAllocBtn").classList.remove("hidden");
+    document.getElementById("confirmParkBtn").classList.remove("hidden");
     document.getElementById("allocDoneBtn").classList.add("hidden");
     switchView("Register");
   });
   document.getElementById("goRetrieveBtn").addEventListener("click", () => switchView("Retrieve"));
-  document.getElementById("goStructureBtn").addEventListener("click", () => switchView("Structure"));
+  document.getElementById("goStructureBtn").addEventListener("click", () => {
+    state.structureLevel = "zones";
+    switchView("Structure");
+  });
 
   const regPlateInput = document.getElementById("regPlateInput");
   regPlateInput.addEventListener("input", () => {
@@ -746,17 +916,16 @@
     if (typeof pos === "number") regPlateInput.setSelectionRange(pos, pos);
     updateRegistrationPreview();
   });
-  document.getElementById("regWeightInput").addEventListener("input", updateRegistrationPreview);
-  document.getElementById("regTypeSelect").addEventListener("change", updateRegistrationPreview);
-  document.getElementById("regOwnerInput").addEventListener("input", updateRegistrationPreview);
-  document.getElementById("regContactInput").addEventListener("input", updateRegistrationPreview);
-
-  document.getElementById("toAllocateBtn").addEventListener("click", () => {
-    renderAllocateView();
-    switchView("Allocate");
+  document.getElementById("vehicleSearchInput").addEventListener("input", (e) => {
+    state.vehicleSearchQuery = e.target.value;
+    renderVehicleModelList();
   });
-  document.getElementById("confirmAllocBtn").addEventListener("click", confirmAllocation);
-  document.getElementById("allocDoneBtn").addEventListener("click", () => switchView("Structure"));
+  document.getElementById("otherWeightInput").addEventListener("input", updateRegistrationPreview);
+  document.getElementById("confirmParkBtn").addEventListener("click", confirmParking);
+  document.getElementById("allocDoneBtn").addEventListener("click", () => {
+    state.structureLevel = "zone";
+    switchView("Structure");
+  });
 
   document.getElementById("lookupInput").addEventListener("input", lookupVehicle);
   document.getElementById("requestRetrieveBtn").addEventListener("click", () => {
@@ -768,7 +937,10 @@
     const fee = Number(document.getElementById("paymentCard").dataset.fee || RATE_PER_HOUR);
     const bay = bays.find((b) => b.id === state.readyForPayment.bayId);
     const reg = state.readyForPayment.vehicle.reg;
-    if (bay) bay.vehicle = null;
+    if (bay) {
+      bay.vehicle = null;
+      bay.positions.forEach((p) => { if (p.state === "occupied" && p.plate === reg) { p.state = "available"; p.plate = null; } });
+    }
     state.revenue += fee;
     state.completedTrips += 1;
     if (state.activeRetrieval && state.activeRetrieval.bayId === state.readyForPayment.bayId) {
@@ -809,9 +981,14 @@
     document.getElementById("guideModal").classList.add("hidden");
   });
 
+  document.getElementById("backToZonesBtn").addEventListener("click", () => {
+    state.structureLevel = "zones";
+    renderStructure();
+  });
   // Expose helper for automated queue & allocation verification
-  window.__stackParkingDebug = { bays, state, allocateOptimalBay, requestRetrieval };
+  window.__stackParkingDebug = { bays, state, MANUFACTURER_SPECS, allocateOptimalBay, requestRetrieval };
 
+  renderVehicleModelList();
   applyI18n();
   if (!localStorage.getItem("stack_parking_v2_guide")) {
     document.getElementById("guideModal").classList.remove("hidden");
